@@ -3953,7 +3953,7 @@ async function enableBackgroundPush(){
     throw new Error("Notification permission was not granted.");
   }
 
-  const swReg=await navigator.serviceWorker.register("./service-worker-v13849.js?v=13849-es181030",{updateViaCache:"none"});
+  const swReg=await navigator.serviceWorker.register("./service-worker-v13849.js?v=13849-es181040",{updateViaCache:"none"});
   await navigator.serviceWorker.ready;
 
   messagingInstance=messagingInstance||getMessaging(firebaseApp);
@@ -5328,7 +5328,7 @@ window.createAngelaWorkAccounts=async function(){
 };
 
 window.createUserByOwner=async function(){
-  if(currentProfile?.role==='owner'&&$('uRole')?.value==='employee'){window.openEmployeeAccess101?.();return;}
+  if(currentProfile?.role==='owner'&&$('uRole')?.value==='employee'){return await window.es104CreateEmployeeUser?.();}
   if(currentProfile.role!=="owner") return;
   const username=$("uName").value.trim();
   const role=$("uRole").value;
@@ -10558,7 +10558,7 @@ initMonthlyReportUi();
  * Original calculation engine and original workflows are unchanged.
  * All edits remain drafts until a row is saved to hourlyReports.
  * ================================================================ */
-const ES_BUILD='ES1.8.103';
+const ES_BUILD='ES1.8.104';
 const ES_PERIODS=['AM','2PM_4PM','PM'];
 const ES_MONEY=['totalAM','total24','grand','paid','cardFee','cash','meal'];
 const ES_FIELDS=['shift','role','clockIn','clockOut','clockIn2','clockOut2',...ES_MONEY,'barAM','bar24','barPM','adjustmentDecision'];
@@ -16438,7 +16438,7 @@ function es96LoadRenderer(){
   if(typeof window.html2canvas==='function')return Promise.resolve(window.html2canvas);
   if(es96RendererPromise)return es96RendererPromise;
   es96RendererPromise=new Promise((resolve,reject)=>{
-    const script=document.createElement('script');script.src='./html2canvas-1.4.1.min.js?v=es181030';script.dataset.rawbtRenderer96='';
+    const script=document.createElement('script');script.src='./html2canvas-1.4.1.min.js?v=es181040';script.dataset.rawbtRenderer96='';
     const timer=setTimeout(()=>finish(new Error('Receipt renderer timed out. Close this preview and try again.')),15000);
     function finish(error){clearTimeout(timer);script.onload=script.onerror=null;if(error){script.remove();es96RendererPromise=null;reject(error);}else resolve(window.html2canvas);}
     script.onload=()=>finish(typeof window.html2canvas==='function'?null:new Error('Receipt renderer is unavailable. Update the app and reopen the receipt.'));
@@ -17064,7 +17064,7 @@ function es97Owner(){
     });syncButtons(s);
   }
   function errorMessage(e){
-    if(['functions/not-found','functions/unavailable','functions/unimplemented'].includes(e?.code))return 'Employee Access service is not active yet. Install the BACKEND update included with ES1.8.103, then retry. No success is confirmed.';
+    if(['functions/not-found','functions/unavailable','functions/unimplemented'].includes(e?.code))return 'Employee Access service is not active yet. Install the BACKEND update included with ES1.8.104, then retry. No success is confirmed.';
     if(e?.details?.partial)return 'The service stopped at '+String(e.details.stage||'an incomplete step')+'. Some changes may already be saved. Retry this employee to finish; no password success is confirmed.';
     return String(e?.message||e?.code||'Request failed. Please retry.');
   }
@@ -17148,6 +17148,7 @@ function es97Owner(){
       if(!owner()){launch?.remove();continue;}
       if(!launch){launch=document.createElement('button');launch.type='button';launch.className='btn light';launch.dataset.access101Launch='1';launch.textContent='Employee Access';launch.onclick=()=>window.openEmployeeAccess101();host.append(launch);}
     }
+    window.es104RefreshUserManagement?.();
   }
   const observer=new MutationObserver(refresh);
   for(const id of ['rolePill','fzRoleHome','top']){const target=$(id);if(target)observer.observe(target,{childList:true,subtree:id==='rolePill',attributes:id==='top',attributeFilter:['class']});}
@@ -17329,3 +17330,107 @@ function es102RenderEmployeeHistory(){
     }catch(e){if(es102EmployeeHistoryCurrent(view))alert('Report download could not be created. '+String(e?.message||e));}
   };
 }
+
+
+// Owner User Management uses the same verified roster as Manage Employee.
+// Employee accounts are provisioned through the existing secure Owner service.
+(()=>{
+  'use strict';
+  const save=httpsCallable(functions,'ownerSaveEmployeeAccessV101',{timeout:540000});
+  let state=null;
+  const owner=()=>!!currentUser?.uid&&currentProfile?.role==='owner'&&currentProfile.active!==false
+    &&!['pending','rejected'].includes(currentProfile.approvalStatus)&&auth.currentUser?.uid===currentUser.uid;
+  const current=s=>!!s&&s===state&&s.active&&owner()&&s.uid===currentUser.uid;
+  const employee=()=>$('uRole')?.value==='employee';
+  const ready=s=>current(s)&&tt15Directory.uid===s.uid&&tt15Directory.ready===true;
+  function retire(){
+    if(state)state.active=false;state=null;
+    if($('uPass'))$('uPass').value='';
+    if($('uEmployeeName104'))$('uEmployeeName104').innerHTML='<option value="">Select Employee Name</option>';
+    if($('uCreateStatus104'))$('uCreateStatus104').textContent='';
+  }
+  function people(){
+    const map=new Map();
+    for(const entry of tt15DirectoryEntries()){
+      const name=tt15CanonicalName(entry.name);if(!tt15NameValid(name))continue;
+      const key=normalizeEmployeeNameKey(name),direct=entry.name===name,prior=map.get(key);
+      const row={name,label:direct?entry.displayName||name:name,active:entry.active!==false,direct,revision:Number(entry.revision)||0};
+      if(!prior||Number(row.direct)>Number(prior.direct)||row.direct===prior.direct&&row.revision>prior.revision)map.set(key,row);
+    }
+    return [...map.values()].filter(row=>row.active).sort((a,b)=>a.label.localeCompare(b.label));
+  }
+  function notice(s,text){if(current(s)&&$('uCreateStatus104'))$('uCreateStatus104').textContent=text;}
+  function display(){
+    const s=state,select=$('uEmployeeName104'),name=$('uName'),label=$('uIdentityLabel104'),button=$('uCreate104'),secret=$('uPass');
+    if(!select||!name||!button)return;
+    const emp=employee(),busy=current(s)&&s.busy;
+    select.hidden=!emp;select.classList.toggle('hidden',!emp);name.hidden=emp;name.classList.toggle('hidden',emp);
+    if(label){label.textContent=emp?'Employee Name':'Username';label.htmlFor=emp?'uEmployeeName104':'uName';}
+    if(secret)secret.placeholder=emp?'Enter password (1-10000 characters)':'Enter Manager password';
+    if(current(s)&&ready(s)&&!busy){
+      const selected=select.value,rows=people(),signature=JSON.stringify(rows.map(row=>[row.name,row.label]));
+      if(select.dataset.roster104!==signature){
+        select.innerHTML='<option value="">Select Employee Name</option>'+rows.map(row=>'<option value="'+esc(row.name)+'">'+esc(row.label)+'</option>').join('');
+        select.dataset.roster104=signature;
+        if(rows.some(row=>row.name===selected))select.value=selected;
+        else{select.value='';if(selected&&secret)secret.value='';}
+      }
+    }
+    const allowed=current(s);
+    select.disabled=!allowed||busy||!ready(s);name.disabled=!allowed||busy;
+    if(secret)secret.disabled=!allowed||busy;
+    if($('uRole'))$('uRole').disabled=!allowed||busy;
+    button.disabled=!allowed||busy||emp&&!ready(s);
+    for(const id of ['uManage104','uRefresh104'])if($(id))$(id).disabled=!allowed||busy;
+    button.textContent=busy?'Saving...':'Create User';
+  }
+  function refresh(){
+    if(!owner()){if(state)retire();display();return;}
+    if(!current(state)){
+      retire();state={uid:currentUser.uid,active:true,busy:false,loading:false,started:false};
+      const select=$('uEmployeeName104');if(select)delete select.dataset.roster104;
+    }
+    display();
+    const users=$('users'),staff=$('staffApp');
+    if(!state.started&&users&&!users.classList.contains('hidden')&&staff&&!staff.classList.contains('hidden'))void load(state);
+  }
+  async function load(s){
+    if(!current(s)||s.loading||s.busy)return;
+    s.started=true;s.loading=true;notice(s,'Loading Employee Names from Manage Employee...');
+    try{await tt15DirectoryStart();if(!current(s))return;display();notice(s,ready(s)?'Choose an Employee Name and enter its password.':'Employee Names could not refresh. Choose Refresh Names to retry.');}
+    catch(e){notice(s,'Employee Names could not refresh. Choose Refresh Names to retry.');}
+    finally{if(current(s)){s.loading=false;display();}}
+  }
+  window.es104RefreshUserManagement=refresh;
+  window.es104CreateEmployeeUser=async function(){
+    refresh();const s=state;if(!current(s)||!employee()||s.busy)return;
+    if(!ready(s)){notice(s,'Wait for Employee Names to load, or choose Refresh Names.');return;}
+    const selected=String($('uEmployeeName104')?.value||''),entry=people().find(row=>row.name===selected),input=$('uPass'),secret=String(input?.value||'');
+    if(!entry){notice(s,'Select an Employee Name. Add missing employees in Manage Employee.');return;}
+    if(!es102ValidEmployeePassword(secret)){notice(s,'Employee password must contain 1-10000 characters.');return;}
+    s.busy=true;display();notice(s,'Saving employee access for '+entry.label+'...');
+    try{
+      const response=await save({displayName:entry.name,password:secret});if(!current(s))return;
+      const data=response?.data;
+      const expectedKey=employeeReportPersonKey78(entry.name);
+      if(data?.ok!==true||!data.uid||data.credentialMode!=='password-v102'||!expectedKey||employeeReportPersonKey78(data.displayName)!==expectedKey)throw Error('Employee access save was not confirmed.');
+      if(input=== $('uPass')&&input.value===secret)input.value='';
+      notice(s,'Employee access saved for '+entry.label+'. They can sign in by selecting their Employee Name and entering this password.');
+      Promise.resolve(window.refreshEmployeeLoginOptions?.()).catch(()=>{});
+    }catch(e){
+      if(!current(s))return;
+      const text=e?.details?.partial?'Some account changes may already be saved. Keep this password and retry to finish.':
+        ['functions/not-found','functions/unavailable','functions/unimplemented'].includes(e?.code)?'Employee Access service is not active. Install the BACKEND update included with ES1.8.104, then retry.':
+        'Employee access could not save. '+String(e?.message||e?.code||'Please retry.');
+      notice(s,text);
+    }finally{if(current(s)){s.busy=false;display();}}
+  };
+  const paint=tt15DirectoryPaint;
+  tt15DirectoryPaint=function(...args){const result=paint.apply(this,args);refresh();return result;};
+  $('uRole')?.addEventListener('change',()=>{if(current(state)&&state.busy)return;if($('uPass'))$('uPass').value='';if($('uCreateStatus104'))$('uCreateStatus104').textContent='';refresh();});
+  $('uEmployeeName104')?.addEventListener('change',()=>{if(current(state)&&!state.busy){if($('uPass'))$('uPass').value='';notice(state,'');}});
+  $('uRefresh104')?.addEventListener('click',()=>{refresh();if(current(state))void load(state);});
+  $('uManage104')?.addEventListener('click',()=>{if(owner()&&!state?.busy)window.es59ManageEmployee?.();});
+  document.addEventListener('click',event=>{if(event.target.closest?.('[data-stab="users"]')){refresh();if(current(state))void load(state);}});
+  refresh();
+})();

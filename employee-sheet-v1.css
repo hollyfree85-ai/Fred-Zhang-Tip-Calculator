@@ -961,3 +961,13 @@ body.ot17-active #staffApp > .staff-menu-buttons,body.ot17-active #hourlyWorkspa
 #employeeHistory102 .employee102-saved-report>summary>span{margin-left:16px;color:#145f48;font-size:14px}
 #employeeHistory102 .employee102-saved-report .fz-report-exact{margin:0;border:0;border-radius:0}
 @media(max-width:600px){#employeeHistory102 .employee102-metrics{grid-template-columns:1fr 1fr}#employeeHistory102 .employee102-metric{padding:12px}#employeeHistory102 .employee102-metric b{font-size:21px}#employeeHistory102 .employee102-actions{display:grid;grid-template-columns:1fr 1fr}#employeeHistory102 .employee102-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#employeeHistory102 .employee102-presets button{font-size:13px;padding:8px 5px}#employeeHistory102 .employee102-saved-report>summary>span{display:block;margin:5px 0 0}}
+
+/* Scoped Owner User Management controls; Employee Sheet/print stay unchanged. */
+#users .user-create104{min-width:0}
+#users .user-create104>div{min-width:0}
+#users .user-create104 input:not([type=checkbox]),#users .user-create104 select{box-sizing:border-box;width:100%;min-width:0;min-height:46px;font-size:16px}
+#users .user-create104 [hidden]{display:none!important}
+#users #uCreateStatus104{white-space:pre-line;overflow-wrap:anywhere;line-height:1.5;margin:10px 0;color:#244d62}
+#users .user-create-actions104{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+#users .user-create-actions104 button{min-height:44px}
+@media(max-width:600px){#users .user-create104{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}#users #uPasswordWrap104{grid-column:1/-1}#users .user-create-actions104{display:grid;grid-template-columns:1fr 1fr}#users #uCreate104{grid-column:1/-1}}
