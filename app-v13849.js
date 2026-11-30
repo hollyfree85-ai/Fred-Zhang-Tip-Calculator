@@ -176,13 +176,17 @@ let tipCheckPollTimer=null;
 
 
 
-const EMPLOYEE_ROSTER = Object.freeze(["Adrieanna Walker", "Aida Gonzales", "Alainna Montalvo", "Angela Gizzard", "Ariana Garner", "Ashley Garcia", "Brandi Copeland", "Caitlin Dillon", "Christina Gurley", "Cynthia Risner", "Dorothy Makovicka", "Fred Zhang", "Hannah Dempsey", "Jesus Ovalle-Munoz", "Katelyn Ramsey", "Libby Lane", "Megan Meadows", "Megan Sisk", "Mia Burress", "Mia Gibson", "Ruwini Rathnayaka", "Sara Swift", "Sarah Kibler", "Sasha Safitri", "Shaniya Scott", "T'Aljah Boyd", "Vidya Caroline"]);
+const EMPLOYEE_ROSTER = Object.freeze(["Adrieanna Walker", "Aida Gonzales", "Alainna Montalvo", "Angela Gizzard", "Ariana Garner", "Ashley Garcia", "Brandi Copeland", "Caitlin Dillon", "Christina Gurley", "Cynthia Risner", "Destiny Welch", "Dorothy Makovicka", "Emily Martin", "Fred Zhang", "Hannah Dempsey", "Jennifer Zheng", "Jesus Ovalle-Munoz", "Katelyn Ramsey", "Libby Lane", "Megan Meadows", "Megan Sisk", "Mia Burress", "Mia Gibson", "Ruwini Rathnayaka", "Sara Swift", "Sarah Kibler", "Sasha Safitri", "Shaniya Scott", "T'Aljah Boyd", "Vidya Caroline"]);
 
 const RECOVERED_EMPLOYEE_PHONES = Object.freeze({"Adrieanna Walker":"9382181403","Aida Gonzales":"2567555902","Alainna Montalvo":"2563211032","Angela Gizzard":"2569455956","Ariana Garner":"2569539676","Ashley Garcia":"2568366171","Brandi Copeland":"2565596641","Caitlin Dillon":"2568933734","Christina Gurley":"2564796386","Cynthia Risner":"2566795133","Dorothy Makovicka":"2566985722","Fred Zhang":"9098718416","Hanif Fitroh":"8502389020","Hannah Dempsey":"9316522095","Jesus Ovalle-Munoz":"7028329771","Katelyn Ramsey":"2055229939","Libby Lane":"2565728615","Megan Meadows":"9314922850","Megan Sisk":"2562867040","Mia Burress":"8646140631","Mia Gibson":"12563615765","Rizky Santoso":"18502380977","Ruwini Rathnayaka":"2566521938","Sara Swift":"2565052238","Sarah Kibler":"5105891306","Sasha Safitri":"3347132951","T'Aijah Boyd":"2565518870","Vidya Caroline":"8187494818","Shaniya Scott":"13147042742","T'Aljah Boyd":"2565518870"});
 
 const EMPLOYEE_IDENTITY_GROUPS=Object.freeze([
   Object.freeze({canonical:"Angela Gizzard",aliases:Object.freeze(["Angela Gizzard","Angela Grizzad","Angela Server","Angela Bar"])}),
-  Object.freeze({canonical:"Caitlin Dillon",aliases:Object.freeze(["Caitlin Dillon","Caitlin Bar"])})
+  Object.freeze({canonical:"Caitlin Dillon",aliases:Object.freeze(["Caitlin Dillon","Caitlin Bar"])}),
+  Object.freeze({canonical:"Emily Martin",aliases:Object.freeze(["Emily Martin","Emily"])}),
+  Object.freeze({canonical:"Destiny Welch",aliases:Object.freeze(["Destiny Welch","Destiny"])}),
+  Object.freeze({canonical:"T'Aljah Boyd",aliases:Object.freeze(["T'Aljah Boyd","T'Aijah Boyd","T'Aijah Byod","T'Aljah Byod","T’Aljah Boyd","T’Aijah Boyd","T’Aijah Byod","T’Aljah Byod"])}),
+  Object.freeze({canonical:"Jennifer Zheng",aliases:Object.freeze(["Jennifer Zheng","Jennifer"])})
 ]);
 function canonicalEmployeeName(name){
   const clean=String(name||"").trim().replace(/\s+/g," ");
@@ -240,9 +244,15 @@ function syncEmployeeAccountRoster(users){
     if(String(u.role||'').toLowerCase()!=='employee' || u.active===false
       || String(u.approvalStatus||'').toLowerCase()!=='approved')continue;
     const rawName=String(u.displayName||u.username||'').trim().replace(/\s+/g,' '),name=canonicalEmployeeName(rawName);
-    if(name)accountEmployeeRoster.set(normalizeEmployeeNameKey(name),{...u,displayName:name,legacyDisplayName:rawName!==name?rawName:''});
+    if(name){
+      const key=normalizeEmployeeNameKey(name),prior=accountEmployeeRoster.get(key);
+      const configured=x=>Number(['password-v101','password-v102'].includes(x.credentialMode));
+      const preference=(a,b)=>configured(a)-configured(b)||(Number(a.accessConfiguredAt)||0)-(Number(b.accessConfiguredAt)||0)||Number(a.username===slugFor(name))-Number(b.username===slugFor(name))||String(b.uid||'').localeCompare(String(a.uid||''));
+      const candidate={...u,displayName:name,legacyDisplayName:rawName!==name?rawName:''};
+      if(!prior||preference(candidate,prior)>0)accountEmployeeRoster.set(key,candidate);
+    }
   }
-  employeeLoginDirectory=[...accountEmployeeRoster.values()].map(u=>({displayName:u.displayName,username:u.username||u.displayName})).sort((a,b)=>a.displayName.localeCompare(b.displayName));
+  employeeLoginDirectory=[...accountEmployeeRoster.values()].map(u=>({displayName:u.displayName,username:u.username||u.displayName,credentialMode:u.credentialMode||'legacy-pin'})).sort((a,b)=>a.displayName.localeCompare(b.displayName));
   populateRoster();populateBartenderServerDropdowns();hv1RenderRoster(true);
 }
 async function refreshEmployeeAccountRoster(){
@@ -346,11 +356,11 @@ window.refreshEmployeeLoginOptions=async function(){
     try{
       const result=await employeeLoginOptionsApi({});
       if(!Array.isArray(result?.data?.employees))throw new Error('Employee directory unavailable.');
-      {const byName=new Map();for(const u of result.data.employees.filter(u=>typeof u.username==='string'&&u.username&&typeof u.displayName==='string')){const displayName=canonicalEmployeeName(u.displayName),key=normalizeEmployeeNameKey(displayName);if(!byName.has(key))byName.set(key,{username:u.username,displayName});}employeeLoginDirectory=[...byName.values()];}
+      {const byName=new Map();for(const u of result.data.employees.filter(u=>typeof u.username==='string'&&u.username&&typeof u.displayName==='string')){const displayName=canonicalEmployeeName(u.displayName),key=normalizeEmployeeNameKey(displayName);if(!byName.has(key))byName.set(key,{username:u.username,displayName,credentialMode:u.credentialMode||'legacy-pin'});}employeeLoginDirectory=[...byName.values()];}
       populateEmployeeLoginOptions();if(status)status.textContent='Employee names updated.';
       return true;
     }catch(e){
-      if(status)status.textContent='Could not refresh names. You can enter your account username below.';
+      if(status)status.textContent='Could not refresh employee names. Please retry or ask the Owner to check Employee Access.';
       return false;
     }finally{employeeLoginRefresh=null;}
   })();return employeeLoginRefresh;
@@ -365,81 +375,11 @@ function populateRoster(){
     if(names.includes(current))el.value=current;
   });
 }
-window.toggleSignup=function(show){
-  $("signupPanel").classList.toggle("hidden",!show);
-  loginMsg("");
+window.toggleSignup=function(){
+  window.fzSetAuthTab?.('login');
+  loginMsg('No sign up is needed. Select your name and use the password provided by the Owner.');
 };
-
-window.employeeSignup=async function(){
-  const name=$("signupName").value;
-  const phone=$("signupPhone").value.trim();
-  const pin=$("signupPin").value.trim();
-  const pin2=$("signupPin2").value.trim();
-
-  if(!getEmployeeRoster().includes(name)){ alert("Select your name from the employee list."); return; }
-  const phoneDigits=phone.replace(/\D/g,"");
-  if(!/^\d{7,15}$/.test(phoneDigits)){ alert("Enter a valid mobile phone number."); return; }
-  if(!/^\d{4}$/.test(pin)){ alert("PIN must be exactly 4 digits."); return; }
-  if(pin!==pin2){ alert("PINs do not match."); return; }
-
-  let secondaryApp=null;
-  try{
-    secondaryApp=initializeApp(FIREBASE_CONFIG,"employee-signup-"+Date.now());
-    const secondaryAuth=getAuth(secondaryApp);
-    const secondaryDb=getFirestore(secondaryApp);
-    const email=emailFor(name);
-    const authPassword=employeeAuthPassword(pin);
-
-    let cred;
-    try{
-      cred=await createUserWithEmailAndPassword(secondaryAuth,email,authPassword);
-    }catch(createErr){
-      if(createErr.code==="auth/email-already-in-use"){
-        cred=await signInWithEmailAndPassword(secondaryAuth,email,authPassword);
-      }else{
-        throw createErr;
-      }
-    }
-
-    const uid=cred.user.uid;
-    const profile={
-      username:slugFor(name),
-      displayName:name,
-      employeeKey:employeeReportPersonKey78(name),
-      phone:phoneDigits,
-      role:"employee",
-      active:false,
-      approvalStatus:"pending",
-      createdAt:serverTimestamp()
-    };
-
-    await setDoc(doc(secondaryDb,"users",uid),profile);
-    await setDoc(doc(secondaryDb,"signupRequests",uid),{
-      uid,
-      displayName:name,
-      username:slugFor(name),
-      phone:phoneDigits,
-      status:"pending",
-      requestedAt:serverTimestamp()
-    });
-
-    await signOut(secondaryAuth);
-    toggleSignup(false);
-    $("signupPhone").value="";
-    $("signupPin").value="";
-    $("signupPin2").value="";
-    alert("Sign up sent. Please wait for Manager approval.");
-  }catch(e){
-    console.error("Employee signup:",e);
-    let msg=`Sign up failed: ${e.code || e.message}`;
-    if(e.code==="auth/wrong-password" || e.code==="auth/invalid-credential"){
-      msg="This employee account already exists with a different PIN. Ask Manager/Owner to remove or reset the old account.";
-    }
-    alert(msg);
-  }finally{
-    if(secondaryApp) try{await deleteApp(secondaryApp)}catch(e){}
-  }
-};
+window.employeeSignup=function(){window.toggleSignup();};
 
 
 
@@ -780,19 +720,21 @@ function listenMoneyReadyBoard(){
 
 window.loginEmployee = async function(){
   fzLoginRole="employee";
-  
-  ensureRealtimeAlertAudio();
-  await authSecurityReady;
-  const selected = $("employeeUsername").value.trim();
-  const username = employeeLoginDirectory?.find(u=>u.username===selected || u.displayName===selected)?.username || selected;
-  const pin = $("employeePin").value.trim();
-  if(!username || !pin){ loginMsg("Enter username and PIN."); return; }
+  ensureRealtimeAlertAudio();await authSecurityReady;
+  const selected=String($("employeeUsername")?.value||'').trim();
+  const account=employeeLoginDirectory?.find(u=>u.username===selected||u.displayName===selected);
+  const username=account?.username||selected,secret=String($("employeePin")?.value||'');
+  if(!username||!secret){loginMsg('Select your name and enter your password.');return;}
+  // Unconverted accounts retain their existing PIN while Owner prepares access.
+  const mode=account?.credentialMode==='password-v102'?'password-v102':account?.credentialMode==='password-v101'||!/^\d{4}$/.test(secret)?'password-v101':'legacy-pin';
   try{
-    loginMsg("Signing in...");
-    await es18PasswordSignIn(emailFor(username), employeeAuthPassword(pin));
+    loginMsg('Signing in...');
+    const password=await es102EmployeeAuthPassword(secret,mode);
+    await es18PasswordSignIn(emailFor(username),password);
+    if($("employeePin"))$("employeePin").value='';
+    if($("fzUnifiedSecret"))$("fzUnifiedSecret").value='';
   }catch(e){
-    console.error("Employee login:", e);
-    loginMsg(`Login failed: ${e.code || "invalid-login"}`);
+    loginMsg('Sign in failed. Check your name and password, or ask the Owner to reset your access.');
   }
 };
 
@@ -3363,6 +3305,7 @@ window.submitEmployee=async function(){
 // ES1.8.78: Employee screens read the same finalized records used by print.
 // Query scope follows the existing UID / exact name / approved profile-key ACL.
 function fzClearEmployeeReports(){
+  es102ClearEmployeeHistory();
   if(fzEmployeeReportsState)fzEmployeeReportsState.active=false;
   fzEmployeeReportsState=null;
   window.__employeeHistoricalHourlyReports=[];
@@ -3447,7 +3390,7 @@ function fzEmployeeStartReportQuery(s,kind,field,value){
   if(!fzEmployeeReportsCurrent(s)||!value)return;
   const previous=s.sources.get(kind);if(previous?.value===value)return;
   s.stops.get(kind)?.();s.sources.set(kind,{value,rows:new Map(),loaded:false});
-  const source=s.sources.get(kind),q=query(collection(db,'hourlyReports'),where(field,'==',value),limit(1000));
+  const source=s.sources.get(kind),q=query(collection(db,'hourlyReports'),where(field,'==',value));
   const stop=onSnapshot(q,snap=>{
     if(!fzEmployeeReportsCurrent(s)||s.sources.get(kind)!==source)return;
     // Replace each query bucket; removed / reassigned records do not linger.
@@ -3740,16 +3683,7 @@ function employeeHistoricalReportHtml(r){
 }
 
 function renderEmployeeHistoricalReports(rows=[]){
-  const host=$("employeeHistoricalReports");
-  if(!host)return;
-  const sorted=[...rows].sort((a,b)=>{
-    const da=String(a.date||""), dbb=String(b.date||"");
-    if(da!==dbb)return dbb.localeCompare(da);
-    return fzEmployeeReportCompare(b,a);
-  });
-  host.innerHTML=sorted.length
-    ? sorted.map(employeeHistoricalReportHtml).join("")
-    : '<div class="notice">No finalized tip reports yet.</div>';
+  return es102RenderEmployeeHistory(rows);
 }
 
 window.downloadMyHistoricalReport=async function(reportId){
@@ -3782,6 +3716,7 @@ function listenEmployeeHistoricalReports(){
       const host=$('employeeHistoricalReports');if(host)host.innerHTML='<div class="notice">This account is not available for employee reports.</div>';
       return;
     }
+    if(profile.credentialMode)currentProfile.credentialMode=profile.credentialMode;
     const name=String(profile.displayName||profile.username||'').trim(),key=String(profile.employeeKey||'').trim();
     for(const [kind,field,value]of [['name','employee',name],['key','employeeKey',key]]){
       const old=kind==='name'?s.name:s.key;if(old===value)continue;
@@ -4018,7 +3953,7 @@ async function enableBackgroundPush(){
     throw new Error("Notification permission was not granted.");
   }
 
-  const swReg=await navigator.serviceWorker.register("./service-worker-v13849.js?v=13849-es181000",{updateViaCache:"none"});
+  const swReg=await navigator.serviceWorker.register("./service-worker-v13849.js?v=13849-es181030",{updateViaCache:"none"});
   await navigator.serviceWorker.ready;
 
   messagingInstance=messagingInstance||getMessaging(firebaseApp);
@@ -5159,7 +5094,7 @@ window.openEditUser=function(uid){
   if(!u){alert("User not found.");return;}
 
   $("editUserNewPassword").value="";
-  $("editUserNewPassword").placeholder=u.role==="employee"?"Enter exactly 4 digits":"Enter at least 6 characters";
+  $("editUserNewPassword").placeholder=u.role==="employee"?"Enter 1-10000 characters":"Enter at least 6 characters";
   $("editUserUid").value=u.uid;
   $("editUserUsername").value=u.username||"";
   $("editUserDisplayName").value=u.displayName||"";
@@ -5185,13 +5120,14 @@ window.ownerResetSelectedUserPassword=async function(){
   const target=latestUsers.find(u=>u.uid===uid),secret=String($("editUserNewPassword")?.value||"");
   if(!target){alert("Select a user first.");return;}
   if(target.role==='owner'){alert('Use Change Owner Password for an Owner account.');return;}
-  if(target.role==='employee'?!/^\d{4}$/.test(secret):secret.length<6){alert(target.role==='employee'?'Employee PIN must be exactly 4 digits.':'Password must be at least 6 characters.');return;}
+  const employee=target.role==='employee';
+  if(employee?!es102ValidEmployeePassword(secret):secret.length<6||secret.length>128){alert(employee?'Employee password must contain 1-10000 characters.':'Password must contain 6-128 characters.');return;}
   const button=$('ownerResetCredentialBtn');ownerCredentialSaving=true;if(button)button.disabled=true;
   try{
     const result=await resetAppCredentialApi({uid,secret});
     if(result?.data?.ok!==true)throw new Error('Password update was not confirmed.');
     if($('editUserUid')?.value===uid)$('editUserNewPassword').value='';
-    alert('New '+(target.role==='employee'?'PIN':'password')+' saved for '+(target.displayName||target.username)+'.');
+    alert('New '+'password'+' saved for '+(target.displayName||target.username)+'.');
   }catch(e){
     const missing=['functions/not-found','functions/unavailable','functions/internal'].includes(e.code);
     alert(missing?'Credential service could not be reached. Deploy the Firebase BACKEND included in build 13.8.49, then retry. No success has been confirmed.':'Password update failed: '+(e.message||e.code));
@@ -5392,6 +5328,7 @@ window.createAngelaWorkAccounts=async function(){
 };
 
 window.createUserByOwner=async function(){
+  if(currentProfile?.role==='owner'&&$('uRole')?.value==='employee'){window.openEmployeeAccess101?.();return;}
   if(currentProfile.role!=="owner") return;
   const username=$("uName").value.trim();
   const role=$("uRole").value;
@@ -10621,7 +10558,7 @@ initMonthlyReportUi();
  * Original calculation engine and original workflows are unchanged.
  * All edits remain drafts until a row is saved to hourlyReports.
  * ================================================================ */
-const ES_BUILD='ES1.8.100';
+const ES_BUILD='ES1.8.103';
 const ES_PERIODS=['AM','2PM_4PM','PM'];
 const ES_MONEY=['totalAM','total24','grand','paid','cardFee','cash','meal'];
 const ES_FIELDS=['shift','role','clockIn','clockOut','clockIn2','clockOut2',...ES_MONEY,'barAM','bar24','barPM','adjustmentDecision'];
@@ -14598,7 +14535,7 @@ async function es18ReauthenticatePasskeys(){
   if(!uid||user?.uid!==uid||!user.email)throw new Error('Sign in to your account first.');
   if(!secret)throw new Error('Enter your current password / PIN to confirm this change.');
   if(input)input.value='';
-  const password=currentProfile?.role==='employee'?employeeAuthPassword(secret):secret;
+  const password=currentProfile?.role==='employee'?await es102EmployeeAuthPassword(secret,currentProfile?.credentialMode||'legacy-pin'):secret;
   await reauthenticateWithCredential(user,EmailAuthProvider.credential(user.email,password));await user.getIdToken(true);
   if(auth.currentUser?.uid!==uid)throw new Error('Account changed. Close this panel and try again.');return uid;
 }
@@ -16501,7 +16438,7 @@ function es96LoadRenderer(){
   if(typeof window.html2canvas==='function')return Promise.resolve(window.html2canvas);
   if(es96RendererPromise)return es96RendererPromise;
   es96RendererPromise=new Promise((resolve,reject)=>{
-    const script=document.createElement('script');script.src='./html2canvas-1.4.1.min.js?v=es181000';script.dataset.rawbtRenderer96='';
+    const script=document.createElement('script');script.src='./html2canvas-1.4.1.min.js?v=es181030';script.dataset.rawbtRenderer96='';
     const timer=setTimeout(()=>finish(new Error('Receipt renderer timed out. Close this preview and try again.')),15000);
     function finish(error){clearTimeout(timer);script.onload=script.onerror=null;if(error){script.remove();es96RendererPromise=null;reject(error);}else resolve(window.html2canvas);}
     script.onload=()=>finish(typeof window.html2canvas==='function'?null:new Error('Receipt renderer is unavailable. Update the app and reopen the receipt.'));
@@ -17082,3 +17019,313 @@ function es97Owner(){
     if(refreshNative)window.es97Assignments.refresh=function(...args){const result=refreshNative.apply(this,args);void recoverLocalDuplicate();return result;};
   }
 })();
+
+
+// ES1.8.101: Owner-managed employee access. Passwords live only in this
+// authenticated modal's memory until it closes; Firebase Auth stores credentials.
+(()=>{
+  'use strict';
+  const listApi=httpsCallable(functions,'ownerListEmployeeAccessV101');
+  const saveApi=httpsCallable(functions,'ownerSaveEmployeeAccessV101',{timeout:540000});
+  const mergeApi=httpsCallable(functions,'ownerMergeEmployeeIdentitiesV101',{timeout:540000});
+  let panel=null,state=null;
+  const owner=()=>currentUser?.uid&&currentProfile?.role==='owner'&&auth.currentUser?.uid===currentUser.uid;
+  const valid=s=>s&&s===state&&s.active&&owner()&&currentUser.uid===s.uid;
+  function status(s,text){if(valid(s)){const el=panel?.querySelector('[data-access101-status]');if(el)el.textContent=text;}}
+  function retire(){
+    if(state){state.active=false;state.credentials.length=0;state.rows.length=0;}
+    if(panel){for(const el of panel.querySelectorAll('input'))el.value='';panel.remove();}
+    panel=null;state=null;
+  }
+  function securePassword(){
+    const bytes=new Uint8Array(18);crypto.getRandomValues(bytes);
+    const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+    return Array.from(bytes,b=>alphabet[b%alphabet.length]).join('');
+  }
+  function syncButtons(s){
+    if(!valid(s)||!panel)return;
+    for(const button of panel.querySelectorAll('button'))button.disabled=s.busy&&button.dataset.access101Action!=='close';
+    const download=panel.querySelector('[data-access101-action="download"]');if(download)download.disabled=s.busy||!s.credentials.length;
+    for(const input of panel.querySelectorAll('input'))input.disabled=s.busy;
+  }
+  function rows(s){
+    if(!valid(s))return;
+    const body=panel.querySelector('tbody');body.textContent='';
+    s.rows.forEach((r,index)=>{
+      const tr=document.createElement('tr');
+      const name=document.createElement('td'),strong=document.createElement('b'),detail=document.createElement('small');
+      strong.textContent=r.displayName;detail.textContent=r.needsMerge?'Duplicate names need merging':r.uid?(r.active===false?'Inactive account - saving enables access':['password-v101','password-v102'].includes(r.credentialMode)?'Password set':'Existing account - set new password'):'New account';name.append(strong,detail);
+      const value=document.createElement('td'),input=document.createElement('input');
+      input.type='password';input.autocomplete='new-password';input.minLength=1;input.maxLength=20000;input.dataset.access101Password=String(index);input.setAttribute('aria-label','New password for '+r.displayName);input.placeholder='Set password (1-10000 characters)';
+      value.append(input);
+      const controls=document.createElement('td'),button=document.createElement('button');button.type='button';button.textContent='Generate';button.onclick=()=>{if(!valid(s)||s.busy)return;input.value=securePassword();input.type='text';};controls.append(button);
+      const result=document.createElement('td');result.dataset.access101Result=String(index);result.textContent='Not changed';
+      tr.append(name,value,controls,result);body.append(tr);
+    });syncButtons(s);
+  }
+  function errorMessage(e){
+    if(['functions/not-found','functions/unavailable','functions/unimplemented'].includes(e?.code))return 'Employee Access service is not active yet. Install the BACKEND update included with ES1.8.103, then retry. No success is confirmed.';
+    if(e?.details?.partial)return 'The service stopped at '+String(e.details.stage||'an incomplete step')+'. Some changes may already be saved. Retry this employee to finish; no password success is confirmed.';
+    return String(e?.message||e?.code||'Request failed. Please retry.');
+  }
+  async function load(s){
+    status(s,'Loading shared employee roster...');s.busy=true;syncButtons(s);
+    try{
+      const response=await listApi({});if(!valid(s))return;
+      if(!Array.isArray(response?.data?.employees))throw Error('Employee roster was not confirmed.');
+      s.rows=response.data.employees;rows(s);status(s,s.rows.length+' employees. Enter passwords for the accounts you want to prepare.');
+    }catch(e){status(s,errorMessage(e));}
+    finally{if(valid(s)){s.busy=false;syncButtons(s);}}
+  }
+  async function save(s){
+    if(!valid(s)||s.busy)return;
+    const entered=[...panel.querySelectorAll('[data-access101-password]')].filter(input=>input.value.length).map(input=>({index:Number(input.dataset.access101Password),input,password:input.value}));
+    if(!entered.length){status(s,'Enter a password or choose Generate for at least one employee.');return;}
+    if(entered.some(x=>!es102ValidEmployeePassword(x.password))){status(s,'Each password must contain 1-10000 characters.');return;}
+    s.busy=true;syncButtons(s);let saved=0,failed=0;
+    try{
+      for(const item of entered){
+        if(!valid(s))break;
+        const row=s.rows[item.index],result=panel.querySelector('[data-access101-result="'+item.index+'"]');
+        if(!row)continue;result.textContent='Saving...';
+        try{
+          const response=await saveApi({displayName:row.displayName,password:item.password});
+          if(!valid(s))break;
+          const data=response?.data;if(data?.ok!==true||!data.uid||data.credentialMode!=='password-v102')throw Error('Account save was not confirmed.');
+          s.credentials=s.credentials.filter(x=>x.displayName!==data.displayName);
+          s.credentials.push({displayName:data.displayName,password:item.password});
+          s.rows[item.index]={...row,...data,needsMerge:false};
+          item.input.value='';item.password='';saved++;
+          result.textContent='Saved - '+Number(data.reportsLinked||0)+' reports linked'+(data.skippedReports?' ('+data.skippedReports+' need review)':'');
+        }catch(e){if(!valid(s))break;failed++;result.textContent=errorMessage(e);}
+        status(s,saved+' saved; '+failed+' failed. Download the saved passwords before closing.');
+      }
+      if(valid(s)){
+        status(s,saved+' saved; '+failed+' failed. Only confirmed saved passwords are included in the download.');
+        Promise.resolve(window.refreshEmployeeLoginOptions?.()).catch(()=>{});
+      }
+    }finally{
+      for(const item of entered)item.password='';
+      if(valid(s)){s.busy=false;syncButtons(s);}
+    }
+  }
+  function download(s){
+    if(!valid(s)||s.busy||!s.credentials.length)return;
+    const payload={format:'FZ_EMPLOYEE_ACCESS_V102',signInUrl:'https://hollyfree85-ai.github.io/Fred-Zhang-Tip-Calculator/',employees:s.credentials.map(x=>({displayName:x.displayName,password:x.password}))};
+    downloadBlob(new Blob([JSON.stringify(payload,null,2)+'\n'],{type:'application/json;charset=utf-8'}),'Employee_Access_Passwords.json');
+    status(s,'Saved passwords downloaded. Keep this file private. Passwords are cleared when this panel closes.');
+  }
+  async function merge(s){
+    if(!valid(s)||s.busy)return;s.busy=true;syncButtons(s);status(s,'Merging duplicate employee identities and linking saved reports...');
+    try{
+      const response=await mergeApi({});if(!valid(s))return;
+      if(response?.data?.ok!==true)throw Error('Merge was not confirmed.');
+      const groups=response.data.groups||[];
+      status(s,'Merge saved. '+groups.map(g=>g.displayName+': '+Number(g.reportsLinked||0)+' reports linked'+(g.skippedReports?' / '+g.skippedReports+' need review':'')).join('; ')+'. Passwords were not changed.');
+      await refreshEmployeeAccountRoster();
+    }catch(e){status(s,errorMessage(e));}
+    finally{if(valid(s)){s.busy=false;syncButtons(s);}}
+  }
+  window.openEmployeeAccess101=async function(){
+    if(!owner())return;
+    if(state&&valid(state))return;
+    retire();const s=state={uid:currentUser.uid,active:true,busy:false,rows:[],credentials:[]};
+    panel=document.createElement('div');panel.id='employeeAccess101';panel.className='access101-overlay';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','access101-title');
+    panel.innerHTML='<section class="access101-panel"><header><div><small>OWNER ONLY</small><h2 id="access101-title">Employee Access</h2></div><button type="button" data-access101-action="close">Close</button></header><p>Employees select their name and enter the password you set. No sign up is needed. Existing reports are kept. Saving a password enables that employee\'s login.</p><div class="access101-actions"><button type="button" data-access101-action="merge">Merge duplicate names</button><button type="button" data-access101-action="generate">Generate all passwords</button><button type="button" data-access101-action="save">Save entered passwords</button><button type="button" data-access101-action="download">Download saved passwords</button></div><p class="access101-status" data-access101-status role="status" aria-live="polite"></p><div class="access101-scroll"><table><thead><tr><th>Employee</th><th>New password</th><th></th><th>Result</th></tr></thead><tbody></tbody></table></div><p class="small">Passwords are only available here during this session. Download them after saving and before closing. Leaving a password blank keeps that account unchanged.</p></section>';
+    document.body.append(panel);
+    panel.querySelector('[data-access101-action="close"]').onclick=()=>{if(s.busy){status(s,'Please wait for the current save to finish before closing.');return;}retire();};
+    panel.querySelector('[data-access101-action="generate"]').onclick=()=>{if(!valid(s)||s.busy)return;for(const input of panel.querySelectorAll('[data-access101-password]')){input.value=securePassword();input.type='text';}status(s,'New passwords prepared. Choose Save entered passwords to activate them.');};
+    panel.querySelector('[data-access101-action="save"]').onclick=()=>save(s);
+    panel.querySelector('[data-access101-action="download"]').onclick=()=>download(s);
+    panel.querySelector('[data-access101-action="merge"]').onclick=()=>merge(s);
+    await load(s);
+  };
+  function refresh(){
+    if(state&&!valid(state))retire();
+    for(const id of ['fzRoleHome','users','es41Actions']){
+      const host=$(id);if(!host)continue;
+      let launch=host.querySelector('[data-access101-launch]');
+      if(!owner()){launch?.remove();continue;}
+      if(!launch){launch=document.createElement('button');launch.type='button';launch.className='btn light';launch.dataset.access101Launch='1';launch.textContent='Employee Access';launch.onclick=()=>window.openEmployeeAccess101();host.append(launch);}
+    }
+  }
+  const observer=new MutationObserver(refresh);
+  for(const id of ['rolePill','fzRoleHome','top']){const target=$(id);if(target)observer.observe(target,{childList:true,subtree:id==='rolePill',attributes:id==='top',attributeFilter:['class']});}
+  onAuthStateChanged(auth,()=>{if(state&&!valid(state))retire();refresh();});
+  setInterval(refresh,1200);refresh();
+})();
+
+
+// Shared with BACKEND/functions/credential102.js; no password or digest is
+// persisted. Old raw-password and legacy-PIN accounts remain compatible.
+function es102ValidEmployeePassword(value){
+  if(typeof value!=='string'||!value.length||value.length>20000)return false;
+  for(let i=0;i<value.length;i++){
+    const unit=value.charCodeAt(i);
+    if(unit>=0xd800&&unit<=0xdbff){
+      const next=value.charCodeAt(++i);
+      if(!(next>=0xdc00&&next<=0xdfff))return false;
+    }else if(unit>=0xdc00&&unit<=0xdfff)return false;
+  }
+  return Array.from(value).length<=10000;
+}
+async function es102EmployeeAuthPassword(secret,mode){
+  if(mode==='password-v102'){
+    if(!es102ValidEmployeePassword(secret))throw new Error('Employee password must contain 1-10000 characters.');
+    if(!globalThis.crypto?.subtle)throw new Error('Secure password sign in requires an updated browser.');
+    const data=new TextEncoder().encode('FredZhangTipCalculator:password-v102\u0000'+secret);
+    const digest=await globalThis.crypto.subtle.digest('SHA-256',data);
+    return 'Fz102!'+Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+  }
+  return mode==='password-v101'?secret:employeeAuthPassword(secret);
+}
+
+
+// ES1.8.102: read-only employee history by work date and period. All amounts
+// come from the saved report and the existing receipt/monthly display helpers.
+var es102EmployeeHistoryState=null;
+function es102ClearEmployeeHistory(){
+  if(es102EmployeeHistoryState)es102EmployeeHistoryState.active=false;
+  es102EmployeeHistoryState=null;
+}
+function es102EmployeeHistoryCurrent(view){
+  return !!view&&view===es102EmployeeHistoryState&&view.active
+    &&view.session===fzEmployeeReportsState&&fzEmployeeReportsCurrent(view.session);
+}
+function es102EmployeeHistoryRows(view){
+  if(!es102EmployeeHistoryCurrent(view))return [];
+  const wanted=employeeReportPersonKey78(view.session.name),found=new Map();
+  for(const raw of view.session.reports||[]){
+    if(!raw||!raw.id||!fzEmployeeOwnReport(raw,view.session)||raw.fzIncompleteDraft
+      ||['draft','pending','rejected','deleted','voided'].includes(String(raw.status||'').toLowerCase()))continue;
+    const identities=[raw.employee,raw.personName,raw.workProfile].filter(x=>typeof x==='string'&&x.trim());
+    if(wanted&&identities.some(name=>{const key=employeeReportPersonKey78(name);return key&&key!==wanted;}))continue;
+    const date=String(raw.date||'');if(!es102EmployeeValidDate(date))continue;
+    const old=found.get(String(raw.id));if(!old||fzEmployeeReportCompare(raw,old)>0)found.set(String(raw.id),raw);
+  }
+  return [...found.values()].sort((a,b)=>String(b.date).localeCompare(String(a.date))||fzEmployeeReportCompare(b,a)||String(a.id).localeCompare(String(b.id)));
+}
+function es102EmployeeValidDate(value){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(value||'')))return false;
+  const date=new Date(value+'T12:00:00Z');return !Number.isNaN(date.valueOf())&&date.toISOString().slice(0,10)===value;
+}
+function es102EmployeeDateRange(kind,anchor){
+  const date=new Date((es102EmployeeValidDate(anchor)?anchor:todayLocal())+'T12:00:00Z');
+  const iso=d=>d.toISOString().slice(0,10);
+  if(kind==='week'){
+    date.setUTCDate(date.getUTCDate()-((date.getUTCDay()+6)%7));
+    const end=new Date(date);end.setUTCDate(end.getUTCDate()+6);return {from:iso(date),to:iso(end)};
+  }
+  const first=new Date(date),last=new Date(date);
+  first.setUTCDate(1);last.setUTCMonth(last.getUTCMonth()+1,0);
+  return {from:iso(first),to:iso(last)};
+}
+function es102EmployeeSelectedRows(view){
+  const rows=es102EmployeeHistoryRows(view);
+  if(view?.tab==='date')return rows.filter(r=>r.date===view.day);
+  if(!es102EmployeeValidDate(view?.from)||!es102EmployeeValidDate(view?.to)||view.from>view.to)return [];
+  return rows.filter(r=>r.date>=view.from&&r.date<=view.to);
+}
+function es102EmployeePeriodSummary(rows){
+  const total={reports:rows.length,days:new Set(rows.map(r=>String(r.date||''))).size,hours:0,
+    sales:0,paidTip:0,cardFee:0,busserAM:0,busserPM:0,busserTotal:0,barTipOut:0,barTipReceived:0,
+    tipBeforeMeal:0,meal:0,acceptedAdjustment:0,paidOut:0,cashTip:0,grandTotalTip:0};
+  for(const raw of rows){
+    const r=reportForWorkPosition(raw),receipt=fzEmployeeReceiptValues(r),busser=monthlyReportBusserSplit(r);
+    total.hours+=monthlyReportHours(r);total.sales+=monthlyReportNum(r.grandTotal);
+    total.paidTip+=monthlyReportNum(r.paidTip);total.cardFee+=monthlyReportNum(r.payCardTipFee??r.cardFee);
+    total.busserAM+=busser.am;total.busserPM+=busser.pm;total.busserTotal+=busser.total;
+    if(String(r.position||'').toLowerCase()==='bartender')total.barTipReceived+=monthlyReportNum(r.bartenderBarTipReceived);
+    else total.barTipOut+=monthlyReportNum(r.barTipOut);
+    total.tipBeforeMeal+=monthlyReportNum(receipt.tipBeforeMeal);total.meal+=monthlyReportNum(r.meal);
+    total.acceptedAdjustment+=monthlyReportNum(receipt.acceptedAdjustment);total.paidOut+=monthlyReportNum(receipt.paidOut);
+    total.cashTip+=monthlyReportNum(r.cashTip);total.grandTotalTip+=monthlyReportNum(receipt.grandTotalTip);
+  }
+  for(const field of Object.keys(total))if(!['reports','days'].includes(field))total[field]=monthlyReportRound(total[field]);
+  return total;
+}
+function es102EmployeePeriodTable(rows){
+  const byDate=new Map();for(const row of rows){if(!byDate.has(row.date))byDate.set(row.date,[]);byDate.get(row.date).push(row);}
+  return [...byDate].sort(([a],[b])=>b.localeCompare(a)).map(([date,records])=>({date,records,
+    roles:[...new Set(records.map(r=>String(r.position||'Server')))].join(' / '),
+    shifts:monthlyReportJoinShifts(new Set(records.map(r=>String(r.shift||'')))),...es102EmployeePeriodSummary(records)}));
+}
+function es102EmployeePeriodPdf(view,rows){
+  const total=es102EmployeePeriodSummary(rows),name=String(view.session.name||'Employee');
+  const text=(font,size,x,y,value)=>`BT /${font} ${size} Tf ${x} ${y} Td (${pdfEscape(String(value).normalize('NFKD').replace(/[^\x20-\x7e]/g,' '))}) Tj ET\n`;
+  let stream='0.055 0.14 0.25 rg 28 674 556 90 re f\n1 1 1 rg\n';
+  stream+=text('F2',19,44,735,'MY PERIOD REPORT')+text('F2',14,44,711,name.slice(0,58))
+    +text('F1',10,44,692,view.from+' to '+view.to)+'0 0 0 rg\n';
+  const metrics=[['Days worked',String(total.days)],['Saved reports',String(total.reports)],['Total hours',total.hours.toFixed(2)],
+    ['Sales',pdfMoney(total.sales)],['Paid Tip',pdfMoney(total.paidTip)],['Card Fee',pdfMoney(total.cardFee)],
+    ['Busser AM',pdfMoney(total.busserAM)],['Busser PM',pdfMoney(total.busserPM)],['Bar Tip Out',pdfMoney(total.barTipOut)],
+    ['Bar Tip Received',pdfMoney(total.barTipReceived)],['Before Meal',pdfMoney(total.tipBeforeMeal)],['Meal',pdfMoney(total.meal)],
+    ['Accepted Hourly Adjustment',pdfMoney(total.acceptedAdjustment)],['TOTAL PAID OUT',pdfMoney(total.paidOut)],
+    ['Cash Tip - already received',pdfMoney(total.cashTip)],['Grand Total Tip',pdfMoney(total.grandTotalTip)]];
+  metrics.forEach(([label,value],index)=>{
+    const x=index%2?314:34,y=644-Math.floor(index/2)*66;
+    stream+=(label==='TOTAL PAID OUT'?'0.88 0.96 0.91':'0.96 0.98 1')+` rg ${x} ${y-54} 264 58 re f\n0.78 0.84 0.9 RG ${x} ${y-54} 264 58 re S\n0 0 0 rg\n`;
+    stream+=text('F1',9,x+12,y-12,label)+text('F2',17,x+12,y-37,value);
+  });
+  stream+=text('F1',9,34,82,'Totals use your saved final reports. Cash Tip is already received.')
+    +text('F1',9,34,67,'The following pages contain each saved report in this period.')
+    +text('F1',8,34,42,'Fred Zhang Tip Calculator - Employee Period Report');
+  const printable=rows.map(raw=>{const r=reportForWorkPosition(raw),v=fzEmployeeReceiptValues(r);return {...r,totalBeforeMeal:v.tipBeforeMeal,totalPaidOut:v.paidOut,grandTotalTip:v.grandTotalTip};});
+  return fz72PdfStreams([stream,...printable.map((r,i)=>pdfReportContent(r,i+1,printable.length+1))]);
+}
+function es102EmployeeReportCsv(view,rows){
+  const quote=value=>{let text=String(value??'');if(/^[\s]*[=+@-]|^[\t\r\n]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';};
+  const header=['Date','Position','Shift','Hours','Paid Tip','Card Fee','Busser AM','Busser PM','Bar Tip Out','Bar Tip Received','Before Meal','Meal','Accepted Hourly Adjustment','Paid Out','Cash Tip (already received)','Grand Total Tip'];
+  const records=rows.map(raw=>{const r=reportForWorkPosition(raw),receipt=fzEmployeeReceiptValues(r),busser=monthlyReportBusserSplit(r);return [r.date,r.position,r.shift,monthlyReportHours(r).toFixed(2),monthlyReportNum(r.paidTip).toFixed(2),monthlyReportNum(r.payCardTipFee??r.cardFee).toFixed(2),busser.am.toFixed(2),busser.pm.toFixed(2),monthlyReportNum(r.barTipOut).toFixed(2),monthlyReportNum(r.bartenderBarTipReceived).toFixed(2),monthlyReportNum(receipt.tipBeforeMeal).toFixed(2),monthlyReportNum(r.meal).toFixed(2),monthlyReportNum(receipt.acceptedAdjustment).toFixed(2),monthlyReportNum(receipt.paidOut).toFixed(2),monthlyReportNum(r.cashTip).toFixed(2),monthlyReportNum(receipt.grandTotalTip).toFixed(2)];});
+  const t=es102EmployeePeriodSummary(rows);records.push(['TOTAL','','',t.hours.toFixed(2),t.paidTip.toFixed(2),t.cardFee.toFixed(2),t.busserAM.toFixed(2),t.busserPM.toFixed(2),t.barTipOut.toFixed(2),t.barTipReceived.toFixed(2),t.tipBeforeMeal.toFixed(2),t.meal.toFixed(2),t.acceptedAdjustment.toFixed(2),t.paidOut.toFixed(2),t.cashTip.toFixed(2),t.grandTotalTip.toFixed(2)]);
+  return [header,...records].map(row=>row.map(quote).join(',')).join('\r\n')+'\r\n';
+}
+function es102RenderEmployeeHistory(){
+  const host=$('employeeHistoricalReports'),session=fzEmployeeReportsState;
+  if(!host)return;
+  if(!fzEmployeeReportsCurrent(session)){es102ClearEmployeeHistory();host.textContent='';return;}
+  let view=es102EmployeeHistoryState;
+  if(!view||view.session!==session){es102ClearEmployeeHistory();view=es102EmployeeHistoryState={session,active:true,tab:'date',day:'',period:'month',from:'',to:'',periodAnchored:false};}
+  const all=es102EmployeeHistoryRows(view),dates=[...new Set(all.map(r=>r.date))];
+  if(!view.day&&dates.length)view.day=dates[0];
+  if(!view.from&&!view.to||!view.periodAnchored&&dates.length){const range=es102EmployeeDateRange('month',view.day||todayLocal());view.from=range.from;view.to=range.to;if(dates.length)view.periodAnchored=true;}
+  const selected=es102EmployeeSelectedRows(view),total=es102EmployeePeriodSummary(selected);
+  const money=value=>esc(fmtMoney(value));
+  const metric=(label,value,cls='')=>`<div class="employee102-metric ${cls}"><span>${esc(label)}</span><b>${value}</b></div>`;
+  const invalid=view.tab==='period'&&(!es102EmployeeValidDate(view.from)||!es102EmployeeValidDate(view.to)||view.from>view.to);
+  const dateOptions=(!dates.includes(view.day)?'<option value="" selected>Choose a saved date</option>':'')+dates.map(date=>`<option value="${date}"${date===view.day?' selected':''}>${date}</option>`).join('');
+  const actions='<div class="employee102-actions"><button type="button" data-employee102-export="pdf">Download '+(view.tab==='period'?'Period':'Date')+' PDF</button><button type="button" data-employee102-export="csv">Download CSV</button></div>';
+  let content='';
+  if(invalid)content='<div class="notice danger">Choose a valid Start Date and End Date. Start Date cannot be after End Date.</div>';
+  else if(!selected.length)content='<div class="notice">No finalized reports for '+(view.tab==='period'?'this period':'this date')+'. Older saved work dates remain available in Saved dates.</div>';
+  else if(view.tab==='date')content=selected.map((r,index)=>{
+    const safeId=encodeURIComponent(String(r.id)).replace(/'/g,'%27'),receipt=fzEmployeeReceiptValues(reportForWorkPosition(r));
+    return `<details class="employee102-saved-report"${index===0?' open':''}><summary>${esc(String(r.position||'Server'))} - ${esc(String(r.shift||''))}<span>Paid Out ${money(receipt.paidOut)}</span></summary>${employeeHistoricalReportHtml({...r,id:safeId})}</details>`;
+  }).join('');
+  else{
+    const daily=es102EmployeePeriodTable(selected);
+    content='<div class="employee102-metrics">'+metric('Days worked',String(total.days))+metric('Saved reports',String(total.reports))+metric('Total hours',total.hours.toFixed(2))+metric('TOTAL PAID OUT',money(total.paidOut),'payout')+metric('Before Meal',money(total.tipBeforeMeal))+metric('Meal',money(total.meal))+metric('Accepted Hourly Adjustment',money(total.acceptedAdjustment))+metric('Cash Tip (already received)',money(total.cashTip))+metric('Grand Total Tip',money(total.grandTotalTip))+metric('Sales',money(total.sales))+'</div>';
+    content+='<p class="small">Totals use your saved final reports. Cash Tip is already received and is not added to Paid Out.</p><div class="employee102-table-wrap"><table><thead><tr><th>Work date</th><th>Position / Shift</th><th>Hours</th><th>Paid Out</th><th>Cash Tip</th><th>Grand Tip</th><th></th></tr></thead><tbody>'+daily.map(day=>`<tr><td>${esc(day.date)}</td><td>${esc(day.roles)}<small>${esc(day.shifts)}</small></td><td>${day.hours.toFixed(2)}</td><td>${money(day.paidOut)}</td><td>${money(day.cashTip)}</td><td>${money(day.grandTotalTip)}</td><td><button type="button" data-employee102-date="${day.date}">View date</button></td></tr>`).join('')+'</tbody></table></div>';
+  }
+  host.innerHTML='<section id="employeeHistory102"><div class="employee102-tabs"><button type="button" data-employee102-tab="date" aria-pressed="'+(view.tab==='date')+'">By Date</button><button type="button" data-employee102-tab="period" aria-pressed="'+(view.tab==='period')+'">Period Report</button></div>'
+    +(view.tab==='date'?'<div class="employee102-filters"><label>Work date<input type="date" data-employee102-day value="'+esc(view.day||todayLocal())+'"></label><label>Saved dates<select data-employee102-saved-date>'+(!dates.length?'<option value="">No saved dates</option>':dateOptions)+'</select></label></div>':'<div class="employee102-presets"><button type="button" data-employee102-preset="week">Week (Mon-Sun)</button><button type="button" data-employee102-preset="month">Month</button><button type="button" data-employee102-preset="custom">Custom</button></div><div class="employee102-filters"><label>Start Date<input type="date" data-employee102-from value="'+esc(view.from)+'"></label><label>End Date<input type="date" data-employee102-to value="'+esc(view.to)+'"></label></div>')
+    +'<p class="employee102-scope" role="status">'+esc(view.tab==='date'?(view.day||'No saved work dates'):view.from+' to '+view.to)+' - '+selected.length+' saved report'+(selected.length===1?'':'s')+'</p>'+(!invalid&&selected.length?actions:'')+content+'</section>';
+  const rerender=()=>{if(es102EmployeeHistoryCurrent(view))es102RenderEmployeeHistory();};
+  for(const button of host.querySelectorAll('[data-employee102-tab]'))button.onclick=()=>{if(!es102EmployeeHistoryCurrent(view))return;view.tab=button.dataset.employee102Tab;rerender();};
+  for(const input of host.querySelectorAll('[data-employee102-day],[data-employee102-saved-date]'))input.onchange=()=>{if(!es102EmployeeHistoryCurrent(view))return;view.day=String(input.value||'');rerender();};
+  for(const button of host.querySelectorAll('[data-employee102-preset]'))button.onclick=()=>{if(!es102EmployeeHistoryCurrent(view))return;view.period=button.dataset.employee102Preset;view.periodAnchored=true;if(view.period!=='custom'){const range=es102EmployeeDateRange(view.period,view.day||todayLocal());view.from=range.from;view.to=range.to;}rerender();};
+  for(const [attribute,field]of [['data-employee102-from','from'],['data-employee102-to','to']]){const input=host.querySelector('['+attribute+']');if(input)input.onchange=()=>{if(!es102EmployeeHistoryCurrent(view))return;view[field]=String(input.value||'');view.period='custom';view.periodAnchored=true;rerender();};}
+  for(const button of host.querySelectorAll('[data-employee102-date]'))button.onclick=()=>{if(!es102EmployeeHistoryCurrent(view))return;view.day=button.dataset.employee102Date;view.tab='date';rerender();};
+  for(const button of host.querySelectorAll('[data-employee102-export]'))button.onclick=()=>{
+    if(!es102EmployeeHistoryCurrent(view))return;
+    const records=es102EmployeeSelectedRows(view);if(!records.length)return;
+    const name=String(view.session.name||'Employee').replace(/[^a-z0-9_-]+/gi,'_'),range=view.tab==='date'?view.day:view.from+'_to_'+view.to;
+    try{
+      let blob;if(button.dataset.employee102Export==='csv')blob=new Blob(['\ufeff',es102EmployeeReportCsv(view,records)],{type:'text/csv;charset=utf-8'});
+      else if(view.tab==='period')blob=es102EmployeePeriodPdf(view,records);
+      else blob=simplePdfBlob(records.map(raw=>{const r=reportForWorkPosition(raw),v=fzEmployeeReceiptValues(r);return {...r,totalBeforeMeal:v.tipBeforeMeal,totalPaidOut:v.paidOut,grandTotalTip:v.grandTotalTip};}));
+      if(!es102EmployeeHistoryCurrent(view))return;
+      downloadBlob(blob,'Fred_Zhang_My_'+(view.tab==='period'?'Period':'Date')+'_Report_'+name+'_'+range+(button.dataset.employee102Export==='csv'?'.csv':'.pdf'));
+    }catch(e){if(es102EmployeeHistoryCurrent(view))alert('Report download could not be created. '+String(e?.message||e));}
+  };
+}

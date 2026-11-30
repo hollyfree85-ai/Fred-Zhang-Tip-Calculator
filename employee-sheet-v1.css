@@ -919,3 +919,45 @@ body.ot17-active #staffApp > .staff-menu-buttons,body.ot17-active #hourlyWorkspa
  #employeeSheet.es97-owner.es97-card .es97-form-footer>h3{font-size:19px!important;margin-bottom:10px}
  #employeeSheet.es97-owner.es97-card .es97-signature-preview{min-height:120px;font-size:15px}
 }
+
+/* Employee Access101, isolated from the Employee Sheet and report layouts. */
+.access101-overlay{position:fixed;inset:0;z-index:180000;background:rgba(7,27,43,.7);padding:20px;display:flex;align-items:center;justify-content:center;color:#16364a}
+.access101-panel{background:#f8fcff;border-radius:18px;padding:22px;width:min(1100px,100%);max-height:92dvh;overflow:auto;box-shadow:0 15px 60px #081d3e55}
+.access101-panel header{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.access101-panel h2{margin:5px 0}.access101-panel p{line-height:1.5}
+.access101-panel button{min-height:44px;padding:10px 14px;border:1px solid #aac8da;border-radius:10px;background:#e9f6fc;color:#153b50;font-size:16px;font-weight:700;cursor:pointer}
+.access101-panel button:disabled{opacity:.5;cursor:default}
+.access101-actions{display:flex;gap:8px;flex-wrap:wrap}.access101-actions [data-access101-action="save"]{background:#00889c;color:white}
+.access101-status{padding:10px;border:1px solid #b9d4df;border-radius:10px;min-height:44px;background:#edf8fb;white-space:pre-line}
+.access101-scroll{overflow:auto}.access101-panel table{border-collapse:collapse;width:100%;min-width:650px}.access101-panel th,.access101-panel td{text-align:left;padding:10px;border-bottom:1px solid #d3e4ee;vertical-align:top}
+.access101-panel th{background:#133c53;color:#fff}.access101-panel td:first-child{min-width:180px}.access101-panel td:last-child{max-width:300px;font-size:14px}
+.access101-panel td small{display:block;font-size:13px;color:#536e7d;margin-top:4px}.access101-panel input{width:100%;min-width:210px;min-height:44px;font-size:16px;padding:8px;border:1px solid #acc6d8;border-radius:8px;box-sizing:border-box}
+@media(max-width:600px){.access101-overlay{padding:8px}.access101-panel{padding:14px;max-height:96dvh}.access101-actions{display:grid;grid-template-columns:1fr 1fr}.access101-panel h2{font-size:23px}.access101-panel th,.access101-panel td{padding:8px}}
+
+/* Employee-only report controls. No Owner/Manager or receipt styles changed. */
+#employeeHistory102{color:#17374d;min-width:0}
+#employeeHistory102 button{min-height:44px;border:1px solid #aec9db;border-radius:10px;background:#edf7fd;color:#143c53;font:inherit;font-weight:750;padding:10px 14px;cursor:pointer}
+#employeeHistory102 .employee102-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 16px}
+#employeeHistory102 .employee102-tabs [aria-pressed=true]{background:#007f94;color:white;border-color:#007f94}
+#employeeHistory102 .employee102-filters{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#employeeHistory102 .employee102-filters label{display:block;min-width:0;font-size:14px;font-weight:750}
+#employeeHistory102 input,#employeeHistory102 select{box-sizing:border-box;width:100%;min-width:0;min-height:46px;border:1px solid #aec9db;border-radius:10px;background:white;color:#15394e;padding:9px;font-size:16px;margin-top:5px}
+#employeeHistory102 .employee102-actions,#employeeHistory102 .employee102-presets{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#employeeHistory102 .employee102-actions button:first-child{background:#007f94;color:white;border-color:#007f94}
+#employeeHistory102 .employee102-scope{font-size:14px;color:#4d6c7c;margin:12px 0}
+#employeeHistory102 .employee102-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px}
+#employeeHistory102 .employee102-metric{min-width:0;padding:14px;background:#f5faff;border:1px solid #c6dce9;border-radius:12px}
+#employeeHistory102 .employee102-metric span{display:block;font-size:13px;line-height:1.4;color:#567181}
+#employeeHistory102 .employee102-metric b{display:block;font-size:22px;margin-top:5px;overflow-wrap:anywhere}
+#employeeHistory102 .employee102-metric.payout{background:#e6f6ed;border-color:#a9d8ba}
+#employeeHistory102 .employee102-table-wrap{overflow:auto;margin-top:18px}
+#employeeHistory102 table{width:100%;border-collapse:collapse;min-width:630px}
+#employeeHistory102 th,#employeeHistory102 td{padding:10px;border-bottom:1px solid #d0e2ec;text-align:left;vertical-align:middle}
+#employeeHistory102 th{background:#173e55;color:white;font-size:13px}
+#employeeHistory102 td{font-size:14px;white-space:nowrap}
+#employeeHistory102 td small{display:block;color:#5a7483;font-size:12px;margin-top:4px}
+#employeeHistory102 .employee102-saved-report{margin:16px 0;border:1px solid #c3d9e7;border-radius:14px;overflow:hidden}
+#employeeHistory102 .employee102-saved-report>summary{padding:14px;background:#edf7fc;font-size:16px;font-weight:800;cursor:pointer}
+#employeeHistory102 .employee102-saved-report>summary>span{margin-left:16px;color:#145f48;font-size:14px}
+#employeeHistory102 .employee102-saved-report .fz-report-exact{margin:0;border:0;border-radius:0}
+@media(max-width:600px){#employeeHistory102 .employee102-metrics{grid-template-columns:1fr 1fr}#employeeHistory102 .employee102-metric{padding:12px}#employeeHistory102 .employee102-metric b{font-size:21px}#employeeHistory102 .employee102-actions{display:grid;grid-template-columns:1fr 1fr}#employeeHistory102 .employee102-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#employeeHistory102 .employee102-presets button{font-size:13px;padding:8px 5px}#employeeHistory102 .employee102-saved-report>summary>span{display:block;margin:5px 0 0}}
