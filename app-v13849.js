@@ -3953,7 +3953,7 @@ async function enableBackgroundPush(){
     throw new Error("Notification permission was not granted.");
   }
 
-  const swReg=await navigator.serviceWorker.register("./service-worker-v13849.js?v=13849-es181040",{updateViaCache:"none"});
+  const swReg=await navigator.serviceWorker.register("./service-worker-v13849.js?v=13849-es181050",{updateViaCache:"none"});
   await navigator.serviceWorker.ready;
 
   messagingInstance=messagingInstance||getMessaging(firebaseApp);
@@ -10558,7 +10558,7 @@ initMonthlyReportUi();
  * Original calculation engine and original workflows are unchanged.
  * All edits remain drafts until a row is saved to hourlyReports.
  * ================================================================ */
-const ES_BUILD='ES1.8.104';
+const ES_BUILD='ES1.8.105';
 const ES_PERIODS=['AM','2PM_4PM','PM'];
 const ES_MONEY=['totalAM','total24','grand','paid','cardFee','cash','meal'];
 const ES_FIELDS=['shift','role','clockIn','clockOut','clockIn2','clockOut2',...ES_MONEY,'barAM','bar24','barPM','adjustmentDecision'];
@@ -16438,7 +16438,7 @@ function es96LoadRenderer(){
   if(typeof window.html2canvas==='function')return Promise.resolve(window.html2canvas);
   if(es96RendererPromise)return es96RendererPromise;
   es96RendererPromise=new Promise((resolve,reject)=>{
-    const script=document.createElement('script');script.src='./html2canvas-1.4.1.min.js?v=es181040';script.dataset.rawbtRenderer96='';
+    const script=document.createElement('script');script.src='./html2canvas-1.4.1.min.js?v=es181050';script.dataset.rawbtRenderer96='';
     const timer=setTimeout(()=>finish(new Error('Receipt renderer timed out. Close this preview and try again.')),15000);
     function finish(error){clearTimeout(timer);script.onload=script.onerror=null;if(error){script.remove();es96RendererPromise=null;reject(error);}else resolve(window.html2canvas);}
     script.onload=()=>finish(typeof window.html2canvas==='function'?null:new Error('Receipt renderer is unavailable. Update the app and reopen the receipt.'));
@@ -17064,7 +17064,7 @@ function es97Owner(){
     });syncButtons(s);
   }
   function errorMessage(e){
-    if(['functions/not-found','functions/unavailable','functions/unimplemented'].includes(e?.code))return 'Employee Access service is not active yet. Install the BACKEND update included with ES1.8.104, then retry. No success is confirmed.';
+    if(['functions/not-found','functions/unavailable','functions/unimplemented'].includes(e?.code))return 'Employee Access service is not active yet. Install the BACKEND update included with ES1.8.105, then retry. No success is confirmed.';
     if(e?.details?.partial)return 'The service stopped at '+String(e.details.stage||'an incomplete step')+'. Some changes may already be saved. Retry this employee to finish; no password success is confirmed.';
     return String(e?.message||e?.code||'Request failed. Please retry.');
   }
@@ -17151,7 +17151,7 @@ function es97Owner(){
     window.es104RefreshUserManagement?.();
   }
   const observer=new MutationObserver(refresh);
-  for(const id of ['rolePill','fzRoleHome','top']){const target=$(id);if(target)observer.observe(target,{childList:true,subtree:id==='rolePill',attributes:id==='top',attributeFilter:['class']});}
+  for(const id of ['rolePill','fzRoleHome','top']){const target=$(id);if(target)observer.observe(target,id==='top'?{childList:true,attributes:true,attributeFilter:['class']}:{childList:true,subtree:id==='rolePill'});}
   onAuthStateChanged(auth,()=>{if(state&&!valid(state))retire();refresh();});
   setInterval(refresh,1200);refresh();
 })();
@@ -17420,7 +17420,7 @@ function es102RenderEmployeeHistory(){
     }catch(e){
       if(!current(s))return;
       const text=e?.details?.partial?'Some account changes may already be saved. Keep this password and retry to finish.':
-        ['functions/not-found','functions/unavailable','functions/unimplemented'].includes(e?.code)?'Employee Access service is not active. Install the BACKEND update included with ES1.8.104, then retry.':
+        ['functions/not-found','functions/unavailable','functions/unimplemented'].includes(e?.code)?'Employee Access service is not active. Install the BACKEND update included with ES1.8.105, then retry.':
         'Employee access could not save. '+String(e?.message||e?.code||'Please retry.');
       notice(s,text);
     }finally{if(current(s)){s.busy=false;display();}}
